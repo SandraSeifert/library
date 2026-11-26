@@ -1,54 +1,38 @@
 package main
 
-import "fmt"
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+)
 
-type Author struct {
-	Name string
+func booksHandler(w http.ResponseWriter, r *http.Request) {
+	books := []Book{
+		{Title: "KI Genesis", ISBN: "9783689320089", Owned: true,
+			Authors: []Author{{"Henry Kissinger"}, {"Eric Schmidt"}, {"Craig Mundie"}}},
+		{Title: "Disruption", ISBN: "9783421070562", Read: true,
+			Authors: []Author{{"Jannis Brühl"}}},
+		{Title: "Testbuch ohne ISBN", Owned: true, Authors: []Author{}},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(books); err != nil {
+		http.Error(w, "Fehler beim Kodieren", http.StatusInternalServerError)
+	}
 }
 
-type Book struct {
-	Title    string
-	ISBN     string
-	Owned    bool
-	Read     bool
-	Wishlist bool
-	Authors  []Author
+func healthHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprint(w, `{"status":"ok"}`)
 }
 
 func main() {
-	books := []Book{
-		{
-			Title:   "KI Genesis",
-			ISBN:    "9783689320089",
-			Owned:   true,
-			Authors: []Author{{"Henry Kissinger"}, {"Eric Schmidt"}, {"Craig Mundie"}},
-		},
-		{
-			Title:   "Disruption",
-			ISBN:    "9783421070562",
-			Read:    true,
-			Authors: []Author{{"Jannis Brühl"}},
-		},
-		{
-			Title: "Testbuch ohne ISBN",
-			Owned: true,
-		},
-	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", healthHandler)
+	mux.HandleFunc("GET /books", booksHandler)
 
-	for _, b := range books {
-		fmt.Printf("%s (ISBN: %q) %d Autor(en)\n", b.Title, b.ISBN, len(b.Authors))
-	}
-
-	for _, isbn := range []string{"9783421070562", "9783421070563", "123", "", "97834210705X2"} {
-		if err := ValidateISBN13(isbn); err != nil {
-			fmt.Println("Fehler:", err)
-		} else {
-			fmt.Printf("OK: %q\n", isbn)
-		}
-	}
-
-	for _, raw := range []string{"0-306-40615-2", "9783421070562", "978-3-421-07056-2", "0306406153", ""} {
-		n, err := NormalizeISBN(raw)
-		fmt.Printf("%q -> %q, Fehler: %v\n", raw, n, err)
-	}
+	addr := ":8080"
+	log.Printf("Server läuft auf %s", addr)
+	log.Fatal(http.ListenAndServe(addr, mux))
 }
